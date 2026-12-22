@@ -10,7 +10,7 @@ Send all of this in one message or form submission. Check every box first.
 - [x] Track number and name — **Track 2: Agent Deal Pipeline**
 - [ ] Deployed URL, working when clicked *(update `README.md` and `DECISION_LOG.md` once deployed)*
 - [x] Demo login, if the product needs one — **None required** (instant `Daniel` / `Priya` role switcher in header)
-- [ ] Repo URL, public or shared with reviewers
+- [x] Repo URL, public or shared with reviewers — https://github.com/rshiramss/intern-build-challenge-deal-pipeline
 - [ ] Video walkthrough URL, 3 to 5 minutes *(update `README.md` once recorded)*
 - [ ] AI interaction history, export or share link, for every AI tool used *(place exports/links in `ai-history/` and link in `AI_LOG.md`)*
 - [ ] AI log in the repo — drafted in [`AI_LOG.md`](AI_LOG.md) *(complete remaining `TODO` items)*
