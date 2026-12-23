@@ -64,11 +64,15 @@
   - `tests/integration/deal-service.test.ts` (18 tests) — transactional `deal_events` writes, failed moves leaving zero partial writes, re-sign resets vs. amendments, future-date rejection, `expectedVersion` stale-form rejection, agent vs. manager scoping, staleness clock rules (calls reset it; rescheduling & Priya's notes do not), milestone updates, and `updateNumbers` guards.
 - **End-to-end Playwright suite (`tests/e2e/pipeline.spec.ts`):** 6 flow tests across desktop & 390px mobile (and 320px–1440px horizontal-scroll checks), including refresh persistence, losing-a-deal validation, two-tab stale-offer protection, Priya's manager view & history, and blocking cross-agent URL access.
 - **Repository hygiene:** confirmed `.env` and `.pglite/` are gitignored and untracked via `git ls-files` before pushing publicly.
-- **Live deployment & manual verification:** TODO (test deployed Vercel + Postgres URL across refresh, redeploy, and mobile viewport after deploying).
+- **Live deployment & manual verification:** Claude Code ran a signed-out browser check on the live URL: both pages load, a logged call survives a refresh, and the home page does not scroll sideways at 375px. TODO: check it yourself, including on a real phone.
 
 ## What I did without AI
 
-TODO: list the product calls, manual checks, edge cases, and edits you made yourself—and what you would not trust AI to ship without human review on a team.
+- **Product & track selection:** Read the challenge brief, weighed the three tracks against the 100-point rubric and New Western's business model, and chose **Track 2 (Agent Deal Pipeline)** over Tracks 1 and 3.
+- **Process & environment setup:** Directed the spec-first workflow end to end (research → spec → build → independent review → documentation → submission), enabled Chrome remote debugging to let the research pass inspect public Reddit threads, and managed GitHub/Vercel account access.
+- **Editorial & submission judgment:** Asked for deeper, code-anchored bug detail in this log, verified whether New Western wanted raw transcripts alongside the 1-page summary, recorded my own voiceover for the walkthrough video (`walkthrough-1m37s-my-voice.mp4`), and deliberately removed the longer TTS walkthrough rather than submitting an AI-voiced demo.
+- **What I would not trust AI to ship unsupervised on a team:** Schema type assumptions against real data (the integer `baths` crash), stateful reset logic across workflow transitions (stale milestone checkboxes after re-signing), multi-tab overwrite safety, default date values that silently anchor legal deadlines, and verifying live deploys or committing public repos without a secret scan.
+- *(Add any additional manual checks you performed in the browser/phone before submitting.)*
 
 ## Full history
 
