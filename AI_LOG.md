@@ -72,4 +72,8 @@ TODO: list the product calls, manual checks, edge cases, and edits you made your
 
 ## Full history
 
-TODO: export the Claude Code build/review transcript and this Orca/Antigravity conversation transcript into [`ai-history/`](ai-history/README.md) (or add share links) and link them here before submitting.
+Exported transcripts are checked directly into this repository under [`ai-history/`](ai-history/README.md):
+
+- **Research, spec & repo setup (Antigravity / Orca — Gemini Helium + browser subagent):** [`ai-history/orca-research-and-setup.md`](ai-history/orca-research-and-setup.md)
+- **App build & tests (Claude Code — Opus 5.6):** [`ai-history/claude-code-build.md`](ai-history/claude-code-build.md)
+- **Independent adversarial code review (Claude Code subagent):** [`ai-history/claude-code-review.md`](ai-history/claude-code-review.md)

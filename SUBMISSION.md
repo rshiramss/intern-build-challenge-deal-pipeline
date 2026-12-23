@@ -12,7 +12,7 @@ Send all of this in one message or form submission. Check every box first.
 - [x] Demo login, if the product needs one — **None required** (instant `Daniel` / `Priya` role switcher in header)
 - [x] Repo URL, public or shared with reviewers — https://github.com/rshiramss/intern-build-challenge-deal-pipeline
 - [ ] Video walkthrough URL, 3 to 5 minutes *(update `README.md` once recorded)*
-- [ ] AI interaction history, export or share link, for every AI tool used *(place exports/links in `ai-history/` and link in `AI_LOG.md`)*
+- [x] AI interaction history, export or share link, for every AI tool used — committed under [`ai-history/`](ai-history/README.md) (3 transcripts)
 - [ ] AI log in the repo — drafted in [`AI_LOG.md`](AI_LOG.md) *(complete remaining `TODO` items)*
 - [ ] Decision log in the repo — drafted in [`DECISION_LOG.md`](DECISION_LOG.md) *(confirm hosting/cost `TODO` after deploy)*
 - [ ] Start and end time of the 24 hours, with timezone
