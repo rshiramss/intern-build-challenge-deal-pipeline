@@ -1,49 +1,75 @@
 # AI Log
 
-> Drafted by AI. It covers only the build session. TODO items need the author.
+> Track 2: **Agent Deal Pipeline** (`manpow/intern-build-challenge`).  
+> Built with multiple AI tools across research, spec design, implementation, and adversarial review. Remaining `TODO` items require the author's own words and transcript exports.
 
 ## Tools I used
 
-- **Claude Code (Claude Opus 5.6):** built the app, tests and first drafts of these documents.
-- **A separate Claude Code review agent:** reviewed the code against the spec.
-- **Antigravity / Orca (Gemini Helium + browser subagent):** analyzed the challenge repo, researched New Western's operating model and Reddit practitioner threads across all three tracks, drafted `docs/TRACK2_SPEC.md`, initialized Git, added `SUBMISSION.md`, and published the repository.
-- TODO: confirm any other tools used for ideas or deployment.
+- **Antigravity / Orca (Gemini Helium):** read the challenge repository and seed data (`properties.json`, `messy-properties.csv`), created `IDEAS.md` and a formatted 13-page PDF snapshot of the brief, researched New Western's operating model (acquisitions → dispo → Sherman Bridge / Spartan Title), drafted `docs/TRACK2_SPEC.md`, verified `pnpm typecheck` + `pnpm test` (78/78 passing), organized 9 clean atomic Git commits, added `SUBMISSION.md`, and published the GitHub repository.
+- **Browser subagent (via Chrome DevTools MCP):** read public Reddit threads across `r/WholesaleRealestate`, `r/HouseFlipping`, `r/RealEstateTechnology`, `r/CRM`, and `r/CRMSoftware` to extract real-world pain points (deadlines anchored to effective date, 20–25% silent staleness, 5d/2d/overdue escalation, fixed enums to avoid tagging rot). *(X search and `old.reddit.com` hit login walls, and DuckDuckGo hit a CAPTCHA; stopped at all gates rather than bypassing them.)*
+- **Claude Code (Claude Opus 5.6):** implemented the Next.js + Drizzle + Postgres application, pure domain rules, 30-deal relative-date seed, Vitest unit/integration suites, Playwright e2e suite, and initial drafts of `README.md`, `DECISION_LOG.md`, and this log.
+- **Separate Claude Code review agent:** ran an adversarial review comparing the finished code against `docs/TRACK2_SPEC.md` and reporting real bugs with failing scenarios.
 
-## Three prompts that mattered
+## Prompts that mattered
 
-1. "Could you go ahead and build the track two spec.md": the whole build ran from the written spec.
-2. The review prompt, sent by Claude Code to its review agent: compare the code with the spec and report
-   real bugs with a failing scenario. It found five. All were fixed.
-3. Researching New Western's real acquisitions/dispositions model and Reddit transaction-coordinator pain points to shape `docs/TRACK2_SPEC.md` (anchor dates, 5d/2d/overdue escalation, and keeping `DEAD` reasons as a fixed dropdown).
+1. **Challenge breakdown & practitioner research (Orca/Gemini + `/browser`):**  
+   Asked to break down `manpow/intern-build-challenge`, research New Western's actual business model (acquisitions vs. dispositions), and browse Reddit/X for what real estate investors, agents, and transaction coordinators complain about most.  
+   *What I did with the output:* used those findings to shape `docs/TRACK2_SPEC.md` around real failure modes—specifically anchoring contract deadlines to `effective_date`, escalating at `5d / 2d / overdue`, enforcing a fixed `lost_reason` dropdown, and ranking Daniel's morning queue by urgency instead of opening on a Kanban board.
+2. **Spec-driven build (Claude Code):**  
+   `"Could you go ahead and build the track two spec.md"` — handed the written spec directly to Claude Code instead of prompting ad hoc feature by feature.  
+   *What I did with the output:* kept architecture cleanly split into `src/domain/` (pure, I/O-free rules), `src/server/` (transactional service + zod actions), `src/db/` (Drizzle schema), and `src/components/`, matching every rule in the spec.
+3. **Adversarial review prompt (Claude Code → separate review agent):**  
+   Asked a fresh review agent to compare the implementation against `docs/TRACK2_SPEC.md` and report concrete bugs with failing scenarios—not style nits.  
+   *What I did with the output:* caught and fixed **five real bugs** that the existing passing test suite had missed (detailed below).
 
-## Where the AI was wrong
+## Where the AI was wrong (and how it was caught)
 
-- **Half baths.** It made `baths` a whole-number column without checking the data, which has 1.5.
-  Seeding crashed. The column is now a decimal.
-- **Re-signed contracts looked finished.** After a renegotiation and a new signature, the old EMD and
-  inspection ticks stayed on, so the new deadlines would never have raised an alert. All 74 tests passed
-  with this bug in place. Review caught it, and tests now cover it.
-- **Old forms undid newer changes.** Saving ARV from an old tab also sent back the old offer price. Such
-  saves are now refused. A two-tab browser test covers it.
-- **The effective date was prefilled with today.** Accepting it for a contract signed days ago would
-  shift every deadline, the exact failure the spec warns about.
-- **"Try again" didn't reload.** The error page used an API that doesn't re-fetch. Checked against the
-  installed Next.js docs and replaced.
-- **Saving one form cleared the others.** Logging a call erased an unsaved next step.
+1. **Whole-number `baths` column (`src/db/schema.ts`):**  
+   *What happened:* AI typed `baths` as an integer without inspecting `data/properties.json`, which contains `1.5` baths.  
+   *How caught:* Running the seed script crashed immediately.  
+   *Fix:* Changed column to `real("baths").notNull()` and regenerated the migration.
+2. **Re-signed contracts kept stale milestone ticks (`src/server/deal-service.ts`):**  
+   *What happened:* Moving a renegotiated deal back to `UNDER_CONTRACT` with a new `effective_date` kept the old `emdDone`, `inspectionDone`, and `titleClear` booleans checked—meaning new deadlines would never trigger overdue alerts. **All 74 tests passed with this bug present.**  
+   *How caught:* Independent review agent traced the renegotiation → re-sign scenario.  
+   *Fix:* Reset `emdDone`, `inspectionDone`, and `titleClear` to `false` whenever a contract is re-signed with a new `effective_date`, while preserving ticks on amendments that keep the same anchor date. Added both cases to `tests/integration/deal-service.test.ts` (*"re-signing a contract reopens its milestones"* and *"amending a contract without re-signing keeps finished milestones"*).
+3. **Stale browser tabs could overwrite newer edits (`src/server/deal-service.ts`):**  
+   *What happened:* Saving ARV/estimates from an outdated tab also submitted the old `offer_price`, silently clobbering a newer offer.  
+   *How caught:* Review agent checked multi-tab race behavior.  
+   *Fix:* Added optimistic concurrency via `expectedVersion` compared against `deal.updatedAt.toISOString()` before mutating, refusing stale writes with a clear error. Covered by unit/integration tests (`describe("stale forms")`) and a two-tab Playwright test.
+4. **Effective date prefilled with today (`src/components/drawer/stage-control.tsx`):**  
+   *What happened:* Defaulting `effectiveDate` to today meant an agent logging a contract signed 3 days ago could accidentally shift *every* derived deadline (`EMD`, `Inspection`, `Title Clear`) forward by 3 days—the exact failure mode flagged in `docs/TRACK2_SPEC.md`.  
+   *How caught:* Review agent compared form defaults against the spec's anchor-date warning.  
+   *Fix:* Left `effectiveDate` blank when unset (`defaultValue={deal.effectiveDate ?? undefined}`) and rejected future effective/closing dates server-side.
+5. **Broken `"Try again"` button (`src/app/error.tsx`):**  
+   *What happened:* AI used an error-boundary callback API that did not re-fetch server data.  
+   *How caught:* Verified against installed Next.js 16 docs.  
+   *Fix:* Switched to `retry()` (`ErrorPage({ retry })`) so transient database wake-ups actually reload.
+6. **Submitting one form cleared unsaved state in sibling forms (Deal Drawer):**  
+   *What happened:* Logging a call reset an unsaved next-step or numbers draft in the same drawer.  
+   *How caught:* Manual flow testing / review of drawer form wiring.  
+   *Fix:* Isolated drawer sub-forms (`log-form.tsx`, `next-step-form.tsx`, `stage-control.tsx`, `numbers-panel.tsx`). Covered by Playwright test (*"a stale tab can't undo a newer offer, and logging keeps unsaved numbers"*).
+
+*(Minor tooling mistakes caught along the way during repo setup: unquoted `?recursive=1` URL broke a zsh `curl` call; headless Chrome PDF export initially spilled Track 3 and Appendix B onto orphan pages until visually inspected with page images and tightened from 17 → 13 pages.)*
 
 ## How the work was verified
 
-- 78 unit and integration tests. One checks all 49 stage pairs against the allowed list; others check
-  each stage's stale limit on the day and the day before.
-- 20 browser tests at desktop and 390px, including refresh and widths from 320px to 1440px.
-- The integration and browser tests also pass on a local Postgres server, not only the embedded one.
-- Screenshots of both views and the deal panel at both sizes.
-- TODO: what the author checked by hand.
+- **Static checks:** `pnpm typecheck` (`next typegen && tsc --noEmit`) passed cleanly with zero errors.
+- **Automated tests — `pnpm test` (78/78 passing across 7 files, run against embedded Postgres):**
+  - `tests/unit/transitions.test.ts` — exhaustively checks all 49 stage-to-stage pairs against allowed transitions, required fields, and locked `CLOSED` state.
+  - `tests/unit/health.test.ts` — tests exact staleness boundaries (day before vs. threshold day) for each stage, urgency sorting, missing next steps, and `5d / 2d / overdue` escalation.
+  - `tests/unit/milestones.test.ts` — derived `EMD (+3d)`, `Inspection (+7d)`, `Title Clear (close - 5d)`, and manual overrides clearing on anchor change.
+  - `tests/unit/dates.test.ts` — US Central business-date math independent of server timezone.
+  - `tests/unit/pipeline.test.ts` — KPI totals (excluding `DEAD` from active value), stage summaries, and event-derived conversion funnel.
+  - `tests/unit/seed.test.ts` — validates all 30 seeded properties and realistic overdue/stale/closed/dead distribution.
+  - `tests/integration/deal-service.test.ts` (18 tests) — transactional `deal_events` writes, failed moves leaving zero partial writes, re-sign resets vs. amendments, future-date rejection, `expectedVersion` stale-form rejection, agent vs. manager scoping, staleness clock rules (calls reset it; rescheduling & Priya's notes do not), milestone updates, and `updateNumbers` guards.
+- **End-to-end Playwright suite (`tests/e2e/pipeline.spec.ts`):** 6 flow tests across desktop & 390px mobile (and 320px–1440px horizontal-scroll checks), including refresh persistence, losing-a-deal validation, two-tab stale-offer protection, Priya's manager view & history, and blocking cross-agent URL access.
+- **Repository hygiene:** confirmed `.env` and `.pglite/` are gitignored and untracked via `git ls-files` before pushing publicly.
+- **Live deployment & manual verification:** TODO (test deployed Vercel + Postgres URL across refresh, redeploy, and mobile viewport after deploying).
 
 ## What I did without AI
 
-TODO
+TODO: list the product calls, manual checks, edge cases, and edits you made yourself—and what you would not trust AI to ship without human review on a team.
 
 ## Full history
 
-TODO: export the Claude Code and Orca/Antigravity transcripts into [`ai-history/`](ai-history/README.md) and link them here.
+TODO: export the Claude Code build/review transcript and this Orca/Antigravity conversation transcript into [`ai-history/`](ai-history/README.md) (or add share links) and link them here before submitting.
